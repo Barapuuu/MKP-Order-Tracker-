@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PML Order Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg: #f5f4f1;
+  --surface: #ffffff;
+  --surface2: #f0ede8;
+  --border: #e2ddd8;
+  --border2: #ccc8c2;
+  --text: #1a1917;
+  --text2: #6b6760;
+  --text3: #9b9890;
+  --accent: #e07b3a;
+  --accent-dim: #f5dece;
+  --accent-text: #8b3d0f;
+  --green: #4a7c59;
+  --green-bg: #e8f2ec;
+  --yellow: #8a6520;
+  --yellow-bg: #faf0d7;
+  --red: #8b2020;
+  --red-bg: #fdecea;
+  --blue: #1e5fa8;
+  --blue-bg: #e6eef8;
+  --nav-h: 56px;
+  --font: 'DM Sans', sans-serif;
+  --mono: 'DM Mono', monospace;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+  --shadow-md: 0 4px 12px rgba(0,0,0,.1);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; font-family: var(--font); background: var(--bg); color: var(--text); font-size: 14px; }
+
+/* NAV */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; height: var(--nav-h);
+  background: #1a1917; display: flex; align-items: center; gap: 0;
+  padding: 0 24px; z-index: 100; border-bottom: 1px solid #333;
+}
+.nav-brand { display: flex; align-items: center; gap: 10px; margin-right: 32px; }
+.nav-logo { width: 28px; height: 28px; background: var(--accent); border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+.nav-logo svg { width: 16px; height: 16px; fill: white; }
+.nav-title { font-size: 15px; font-weight: 600; color: #fff; letter-spacing: -.01em; }
+.nav-sub { font-size: 11px; color: #888; font-weight: 400; }
+.tab-nav { display: flex; gap: 2px; margin-left: auto; }
+.tab-nav button {
+  font-family: var(--font); font-size: 13px; font-weight: 400; color: #999;
+  background: transparent; border: none; cursor: pointer;
+  padding: 6px 14px; border-radius: 6px; transition: all .15s;
+  display: flex; align-items: center; gap: 6px;
+}
+.tab-nav button:hover { color: #fff; background: rgba(255,255,255,.08); }
+.tab-nav button.active { color: #fff; background: rgba(255,255,255,.12); font-weight: 500; }
+.tab-badge { font-size: 10px; padding: 1px 6px; border-radius: 10px; background: #c0392b; color: #fff; font-weight: 600; }
+.nav-actions { margin-left: 24px; display: flex; gap: 8px; }
+
+/* LAYOUT */
+.main { margin-top: var(--nav-h); padding: 24px; max-width: 1400px; margin-left: auto; margin-right: auto; }
+.page { display: none; } .page.active { display: block; }
+
+/* UPLOAD */
+.upload-wrap { margin-bottom: 20px; }
+.upload-label {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; padding: 32px; border: 2px dashed var(--border2); border-radius: var(--radius-lg);
+  background: var(--surface); cursor: pointer; transition: all .2s; text-align: center;
+}
+.upload-label:hover { border-color: var(--accent); background: var(--accent-dim); }
+.upload-label.done { border-color: var(--green); border-style: solid; background: var(--green-bg); }
+.upload-label.drag { border-color: var(--accent); background: var(--accent-dim); transform: scale(1.005); }
+.upload-icon { width: 40px; height: 40px; background: var(--surface2); border-radius: var(--radius); display: flex; align-items: center; justify-content: center; }
+.upload-label.done .upload-icon { background: var(--green-bg); }
+.upload-label.done .upload-icon svg { color: var(--green); }
+.upload-label p { font-size: 14px; font-weight: 500; color: var(--text); }
+.upload-label small { font-size: 12px; color: var(--text3); }
+
+/* THRESHOLD BAR */
+.thr-bar {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 16px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); margin-bottom: 16px;
+}
+.thr-label { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+.thr-seg { display: flex; align-items: center; gap: 6px; }
+.thr-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+.thr-txt { font-size: 12px; color: var(--text2); white-space: nowrap; }
+.thr-input {
+  width: 44px; font-family: var(--mono); font-size: 12px; font-weight: 500;
+  padding: 3px 6px; border: 1px solid var(--border2); border-radius: 4px;
+  background: var(--bg); color: var(--text); text-align: center;
+}
+.thr-input:focus { outline: none; border-color: var(--accent); }
+.thr-divider { width: 1px; height: 16px; background: var(--border); }
+
+/* SUMMARY GRID */
+.sum-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+.sum-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  padding: 16px; cursor: pointer; transition: all .15s; position: relative; overflow: hidden;
+}
+.sum-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--border); transition: background .15s; }
+.sum-card.c-green::before { background: var(--green); }
+.sum-card.c-yellow::before { background: #d4a017; }
+.sum-card.c-red::before { background: var(--red); }
+.sum-card.c-blue::before { background: var(--blue); }
+.sum-card:hover { border-color: var(--border2); box-shadow: var(--shadow-md); transform: translateY(-1px); }
+.sum-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-dim); }
+.sum-label { font-size: 11px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+.sum-val { font-size: 28px; font-weight: 600; line-height: 1; color: var(--text); font-family: var(--mono); }
+.sum-card.c-green .sum-val { color: var(--green); }
+.sum-card.c-yellow .sum-val { color: var(--yellow); }
+.sum-card.c-red .sum-val { color: var(--red); }
+
+/* FILTER ROW */
+.filter-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px 16px; margin-bottom: 12px; }
+.filter-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.filter-divider { width: 1px; height: 24px; background: var(--border); margin: 0 4px; }
+
+/* DROPDOWN */
+.dd { position: relative; }
+.dd-trigger {
+  display: flex; align-items: center; gap: 6px; font-family: var(--font);
+  font-size: 12px; font-weight: 500; padding: 6px 10px;
+  border: 1px solid var(--border2); border-radius: var(--radius); background: var(--bg);
+  color: var(--text2); cursor: pointer; white-space: nowrap; min-width: 120px; justify-content: space-between;
+  transition: all .15s;
+}
+.dd-trigger:hover { border-color: var(--accent); color: var(--text); }
+.dd-trigger.has-sel { border-color: var(--accent); background: var(--accent-dim); color: var(--accent-text); }
+.dd-badge { font-size: 10px; font-weight: 700; background: var(--accent); color: #fff; border-radius: 10px; padding: 1px 6px; min-width: 18px; text-align: center; }
+.dd-arrow { font-size: 9px; transition: transform .15s; color: var(--text3); }
+.dd-arrow.open { transform: rotate(180deg); }
+.dd-panel {
+  display: none; position: absolute; top: calc(100% + 6px); left: 0; min-width: 220px;
+  background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md); z-index: 50; overflow: hidden;
+}
+.dd-panel.open { display: block; }
+.dd-search-box { padding: 8px; border-bottom: 1px solid var(--border); }
+.dd-search-box input {
+  width: 100%; font-family: var(--font); font-size: 12px; padding: 5px 8px;
+  border: 1px solid var(--border); border-radius: 5px; background: var(--bg); color: var(--text);
+}
+.dd-search-box input:focus { outline: none; border-color: var(--accent); }
+.dd-list { max-height: 210px; overflow-y: auto; }
+.dd-opt { display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 12px; cursor: pointer; user-select: none; color: var(--text); }
+.dd-opt:hover { background: var(--surface2); }
+.dd-opt.all-opt { font-weight: 600; color: var(--text2); border-bottom: 1px solid var(--border); }
+.dd-opt input[type=checkbox] { width: 13px; height: 13px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+.dd-opt .opt-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+.dd-foot { padding: 7px 10px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+.dd-foot span { font-size: 10px; color: var(--text3); }
+.clear-link { font-size: 11px; color: var(--accent); cursor: pointer; background: none; border: none; font-family: var(--font); padding: 0; }
+.clear-link:hover { text-decoration: underline; }
+
+/* DATE RANGE */
+.date-range { display: flex; align-items: center; gap: 6px; }
+.date-range label { font-size: 11px; font-weight: 500; color: var(--text2); }
+.date-input { font-family: var(--font); font-size: 12px; padding: 6px 8px; border: 1px solid var(--border2); border-radius: var(--radius); background: var(--bg); color: var(--text); }
+.date-input:focus { outline: none; border-color: var(--accent); }
+.icon-btn { width: 28px; height: 28px; background: transparent; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font-size: 14px; color: var(--text3); display: flex; align-items: center; justify-content: center; }
+.icon-btn:hover { background: var(--surface2); color: var(--text); }
+
+/* ACTIVE TAGS */
+.tag-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; min-height: 0; }
+.a-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; padding: 3px 8px 3px 10px; border-radius: 100px; background: var(--accent-dim); color: var(--accent-text); border: 1px solid var(--accent); }
+.a-tag-x { cursor: pointer; font-size: 14px; line-height: 1; opacity: .6; }
+.a-tag-x:hover { opacity: 1; }
+.clear-all { font-size: 11px; font-weight: 500; color: var(--text3); cursor: pointer; padding: 3px 8px; border: 1px solid var(--border); border-radius: 100px; background: transparent; font-family: var(--font); }
+.clear-all:hover { border-color: var(--red); color: var(--red); }
+
+/* TABLE */
+.table-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow); }
+.table-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.table-title { font-size: 13px; font-weight: 600; color: var(--text); }
+.row-count { font-size: 11px; color: var(--text3); font-family: var(--mono); }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 1000px; }
+thead th {
+  background: #faf8f5; font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .04em; color: var(--text3); text-align: left;
+  padding: 9px 12px; border-bottom: 1px solid var(--border);
+  white-space: nowrap; cursor: pointer; user-select: none; transition: background .1s;
+}
+thead th:hover { background: var(--surface2); color: var(--text2); }
+thead th.no-sort { cursor: default; }
+thead th.no-sort:hover { background: #faf8f5; }
+thead th.hl { background: var(--yellow-bg); color: var(--yellow); }
+thead th.hl:hover { background: #f5e8c0; }
+tbody td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr { transition: background .1s; }
+tbody tr:hover td { background: #faf8f5; }
+.mono { font-family: var(--mono); font-size: 11px; color: var(--text2); }
+
+/* BADGES */
+.badge { display: inline-block; padding: 2px 8px; border-radius: 100px; font-size: 10px; font-weight: 600; white-space: nowrap; letter-spacing: .02em; }
+.b-normal { background: var(--green-bg); color: var(--green); }
+.b-watch { background: var(--yellow-bg); color: var(--yellow); }
+.b-return { background: var(--red-bg); color: var(--red); }
+.b-noship { background: var(--surface2); color: var(--text3); }
+.b-shipped { background: var(--green-bg); color: var(--green); }
+.b-other { background: var(--surface2); color: var(--text2); }
+.b-miss { font-size: 10px; font-weight: 700; color: var(--yellow); font-family: var(--mono); }
+.days-num { font-family: var(--mono); font-size: 12px; font-weight: 500; }
+.days-na { font-size: 10px; color: var(--text3); }
+
+/* Issue tags */
+.issue-list { display: flex; flex-wrap: wrap; gap: 3px; }
+.itag { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: var(--yellow-bg); color: var(--yellow); border: 1px solid #e5c56a; font-weight: 500; }
+
+/* EXPORT BAR */
+.export-bar { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); background: #faf8f5; }
+.btn { font-family: var(--font); font-size: 12px; font-weight: 500; padding: 7px 14px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--surface); color: var(--text); cursor: pointer; transition: all .15s; }
+.btn:hover { background: var(--surface2); border-color: var(--text3); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { background: #c96a28; border-color: #c96a28; }
+.btn-danger { background: transparent; border-color: var(--red); color: var(--red); }
+.btn-danger:hover { background: var(--red-bg); }
+
+/* EMPTY */
+.empty-state { padding: 48px; text-align: center; }
+.empty-state .empty-icon { font-size: 32px; margin-bottom: 12px; opacity: .4; }
+.empty-state p { font-size: 13px; color: var(--text3); }
+
+/* SECTION */
+.section { margin-top: var(--nav-h); padding: 24px; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">
+    <div class="nav-logo">
+      <svg viewBox="0 0 16 16"><path d="M2 2h5v5H2zm7 0h5v5H9zM2 9h5v5H2zm7 3l2-2 2 2-2 2z"/></svg>
+    </div>
+    <div>
+      <div class="nav-title">PML Order Tracker</div>
+      <div class="nav-sub">Superset Export Analyzer</div>
+    </div>
+  </div>
+  <div class="tab-nav">
+    <button class="active" onclick="switchTab('orders',this)">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M2 3h12v2H2zm0 4h12v2H2zm0 4h8v2H2z"/></svg>
+      Orders
+    </button>
+    <button onclick="switchTab('issues',this)">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 4v4m0 2v1"/><circle cx="8" cy="11" r=".5" fill="currentColor"/></svg>
+      Data Issues
+      <span class="tab-badge" id="iss-badge" style="display:none">0</span>
+    </button>
+    <button onclick="switchTab('merge',this)">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M2 8h4m4 0h4M10 5l3 3-3 3M6 5L3 8l3 3"/></svg>
+      Merge Tracking
+      <span class="tab-badge" id="merge-badge" style="display:none;background:#2d6a40">0</span>
+    </button>
+  </div>
+</nav>
+
+<!-- ORDERS PAGE -->
+<div class="section page active" id="page-orders">
+
+  <!-- Upload -->
+  <div class="upload-wrap">
+    <label class="upload-label" id="dz" for="fi"
+      ondragover="event.preventDefault();this.classList.add('drag')"
+      ondragleave="this.classList.remove('drag')"
+      ondrop="event.preventDefault();this.classList.remove('drag');processFile(event.dataTransfer.files[0])">
+      <div class="upload-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
+        </svg>
+      </div>
+      <p id="ul-title">Click to upload or drag &amp; drop</p>
+      <small id="ul-sub">.csv or .xlsx exported from Superset — all columns auto-detected</small>
+    </label>
+    <input type="file" id="fi" accept=".csv,.xlsx,.xls" style="position:absolute;width:1px;height:1px;opacity:0" onchange="processFile(this.files[0])">
+  </div>
+  <div id="col-debug" style="display:none;margin-top:10px;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);max-height:120px;overflow-y:auto;line-height:1.8"></div>
+
+  <!-- Threshold -->
+  <div class="thr-bar" id="thr-bar" style="display:none">
+    <span class="thr-label">Day Status Thresholds</span>
+    <div class="thr-seg">
+      <span class="thr-dot" style="background:#4a7c59"></span>
+      <span class="thr-txt">Normal</span>
+      <span class="thr-txt">0 –</span>
+      <input class="thr-input" id="t1" type="number" value="2" min="0" onchange="recompute()">
+      <span class="thr-txt">days</span>
+    </div>
+    <div class="thr-divider"></div>
+    <div class="thr-seg">
+      <span class="thr-dot" style="background:#d4a017"></span>
+      <span class="thr-txt">Watch</span>
+      <input class="thr-input" id="t2" type="number" value="3" min="0" onchange="recompute()">
+      <span class="thr-txt">–</span>
+      <input class="thr-input" id="t3" type="number" value="4" min="0" onchange="recompute()">
+      <span class="thr-txt">days</span>
+    </div>
+    <div class="thr-divider"></div>
+    <div class="thr-seg">
+      <span class="thr-dot" style="background:#8b2020"></span>
+      <span class="thr-txt">Return WH ≥</span>
+      <input class="thr-input" id="t4" type="number" value="5" min="1" onchange="recompute()">
+      <span class="thr-txt">days &nbsp;·&nbsp; or "Awaiting Failed Delivery"</span>
+    </div>
+  </div>
+
+  <!-- Summary -->
+  <div class="sum-grid" id="sum-grid" style="display:none">
+    <div class="sum-card" onclick="setQF('all',this)">
+      <div class="sum-label">Total Orders</div>
+      <div class="sum-val" id="s-all">0</div>
+    </div>
+    <div class="sum-card c-green" onclick="setQF('normal',this)">
+      <div class="sum-label">Normal</div>
+      <div class="sum-val" id="s-normal">0</div>
+    </div>
+    <div class="sum-card c-yellow" onclick="setQF('watch',this)">
+      <div class="sum-label">Watch</div>
+      <div class="sum-val" id="s-watch">0</div>
+    </div>
+    <div class="sum-card c-red" onclick="setQF('return',this)">
+      <div class="sum-label">Return WH</div>
+      <div class="sum-val" id="s-return">0</div>
+    </div>
+  </div>
+
+  <!-- Filters + Table -->
+  <div id="results-section" style="display:none">
+    <div class="filter-section">
+      <div class="filter-row">
+        <div class="dd" id="dd-platform"><button class="dd-trigger" onclick="toggleDD('platform')"><span>Platform</span><span style="display:flex;align-items:center;gap:4px"><span id="bdg-platform" class="dd-badge" style="display:none">0</span><span class="dd-arrow" id="arr-platform">▾</span></span></button><div class="dd-panel" id="panel-platform"><div class="dd-search-box"><input type="text" placeholder="Search..." oninput="searchOpt('platform',this.value)"></div><div class="dd-list" id="list-platform"></div><div class="dd-foot"><span id="cnt-platform"></span><button class="clear-link" onclick="clearDD('platform')">Clear</button></div></div></div>
+        <div class="dd" id="dd-ostatus"><button class="dd-trigger" onclick="toggleDD('ostatus')"><span>Order Status</span><span style="display:flex;align-items:center;gap:4px"><span id="bdg-ostatus" class="dd-badge" style="display:none">0</span><span class="dd-arrow" id="arr-ostatus">▾</span></span></button><div class="dd-panel" id="panel-ostatus"><div class="dd-search-box"><input type="text" placeholder="Search..." oninput="searchOpt('ostatus',this.value)"></div><div class="dd-list" id="list-ostatus"></div><div class="dd-foot"><span id="cnt-ostatus"></span><button class="clear-link" onclick="clearDD('ostatus')">Clear</button></div></div></div>
+        <div class="dd" id="dd-carrier"><button class="dd-trigger" onclick="toggleDD('carrier')"><span>Carrier</span><span style="display:flex;align-items:center;gap:4px"><span id="bdg-carrier" class="dd-badge" style="display:none">0</span><span class="dd-arrow" id="arr-carrier">▾</span></span></button><div class="dd-panel" id="panel-carrier"><div class="dd-search-box"><input type="text" placeholder="Search..." oninput="searchOpt('carrier',this.value)"></div><div class="dd-list" id="list-carrier"></div><div class="dd-foot"><span id="cnt-carrier"></span><button class="clear-link" onclick="clearDD('carrier')">Clear</button></div></div></div>
+        <div class="filter-divider"></div>
+        <div class="dd" id="dd-daystatus"><button class="dd-trigger" onclick="toggleDD('daystatus')"><span>Day Status</span><span style="display:flex;align-items:center;gap:4px"><span id="bdg-daystatus" class="dd-badge" style="display:none">0</span><span class="dd-arrow" id="arr-daystatus">▾</span></span></button><div class="dd-panel" id="panel-daystatus"><div class="dd-list" id="list-daystatus"></div><div class="dd-foot"><span id="cnt-daystatus"></span><button class="clear-link" onclick="clearDD('daystatus')">Clear</button></div></div></div>
+        <div class="filter-divider"></div>
+        <div style="position:relative;display:flex;align-items:center;gap:0;">
+          <svg style="position:absolute;left:9px;opacity:.4;pointer-events:none;z-index:1" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input type="text" id="mkp-search" placeholder="Search MKP Order ID..." autocomplete="off"
+            oninput="runMkpSearch()" onkeyup="runMkpSearch()" onchange="runMkpSearch()"
+            style="font-family:var(--font);font-size:12px;padding:6px 36px 6px 28px;border:1px solid var(--border2);border-radius:var(--radius) 0 0 var(--radius);background:var(--bg);color:var(--text);width:220px;outline:none;">
+          <button onclick="runMkpSearch()"
+            style="font-family:var(--font);font-size:12px;font-weight:500;padding:6px 12px;border:1px solid var(--accent);border-left:none;border-radius:0 var(--radius) var(--radius) 0;background:var(--accent);color:#fff;cursor:pointer;">Search</button>
+          <button id="mkp-clear-btn" onclick="document.getElementById('mkp-search').value='';runMkpSearch();" style="display:none;margin-left:4px;background:none;border:none;cursor:pointer;color:var(--text3);font-size:14px;line-height:1;padding:2px 4px;">✕</button>
+        </div>
+        <div class="filter-divider"></div>
+        <div class="date-range">
+          <label>Shipped Date</label>
+          <input class="date-input" type="date" id="df" onchange="render()">
+          <label>–</label>
+          <input class="date-input" type="date" id="dt" onchange="render()">
+          <button class="icon-btn" onclick="clearDates()" title="Clear dates">✕</button>
+        </div>
+        <button class="btn" style="margin-left:auto" onclick="clearAllFilters()">Reset filters</button>
+      </div>
+    </div>
+
+    <div class="tag-row" id="tag-row"></div>
+
+    <div class="table-card">
+      <div class="table-header">
+        <span class="table-title">Order Results</span>
+        <span class="row-count" id="row-count">—</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th onclick="sortBy('idOrder')">ID Order <span id="srt-idOrder"></span></th>
+            <th onclick="sortBy('orderType')">Order Type <span id="srt-orderType"></span></th>
+            <th onclick="sortBy('mkpOrderId')">Marketplace Order ID <span id="srt-mkpOrderId"></span></th>
+            <th onclick="sortBy('orderTypeDetail')">Type Detail <span id="srt-orderTypeDetail"></span></th>
+            <th onclick="sortBy('orderStatus')">Order Status <span id="srt-orderStatus"></span></th>
+            <th onclick="sortBy('orderDate')">Order Date <span id="srt-orderDate"></span></th>
+            <th onclick="sortBy('carrier')">Carrier <span id="srt-carrier"></span></th>
+            <th onclick="sortBy('shippedDate')">Shipped Date <span id="srt-shippedDate"></span></th>
+            <th onclick="sortBy('days')" class="hl">Days Pending <span id="srt-days"></span></th>
+            <th class="no-sort hl">Day Status</th>
+            <th onclick="sortBy('carrierTracking')">Tracking No. <span id="srt-carrierTracking"></span></th>
+            <th onclick="sortBy('shopName')">Shop Name <span id="srt-shopName"></span></th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="export-bar">
+        <button class="btn btn-primary" onclick="doExport('all')">Export Filtered (<span id="exp-count-all">0</span>) (.xlsx)</button>
+        <button class="btn btn-danger" onclick="doExport('return')">Export Return WH (<span id="exp-count-return">0</span>)</button>
+        <button class="btn" onclick="doExport('watch')">Export Watch (<span id="exp-count-watch">0</span>)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ISSUES PAGE -->
+<div class="section page" id="page-issues">
+  <div id="iss-empty" class="empty-state" style="display:none">
+    <div class="empty-icon">📋</div>
+    <p>Upload a file on the Orders tab to check for data issues</p>
+  </div>
+
+  <div id="iss-content" style="display:none">
+    <div class="sum-grid" style="margin-bottom:16px">
+      <div class="sum-card c-red" onclick="setIssQF('all',this)"><div class="sum-label">Total Issues</div><div class="sum-val" id="is-all">0</div></div>
+      <div class="sum-card c-yellow" onclick="setIssQF('noship',this)"><div class="sum-label">Missing Shipped Date</div><div class="sum-val" id="is-noship">0</div></div>
+      <div class="sum-card c-yellow" onclick="setIssQF('notracking',this)"><div class="sum-label">Missing Tracking No.</div><div class="sum-val" id="is-notracking">0</div></div>
+      <div class="sum-card c-yellow" onclick="setIssQF('nomkp',this)"><div class="sum-label">Missing MKP / Shop</div><div class="sum-val" id="is-nomkp">0</div></div>
+    </div>
+
+    <div class="filter-section" style="margin-bottom:12px">
+      <div class="filter-row">
+        <div class="dd" id="dd-isstype"><button class="dd-trigger" onclick="toggleDD('isstype')"><span>Issue Type</span><span style="display:flex;align-items:center;gap:4px"><span id="bdg-isstype" class="dd-badge" style="display:none">0</span><span class="dd-arrow" id="arr-isstype">▾</span></span></button><div class="dd-panel" id="panel-isstype"><div class="dd-list" id="list-isstype"></div><div class="dd-foot"><span id="cnt-isstype"></span><button class="clear-link" onclick="clearDD('isstype')">Clear</button></div></div></div>
+        <div class="dd" id="dd-issplatform"><button class="dd-trigger" onclick="toggleDD('issplatform')"><span>Platform</span><span style="display:flex;align-items:center;gap:4px"><span id="bdg-issplatform" class="dd-badge" style="display:none">0</span><span class="dd-arrow" id="arr-issplatform">▾</span></span></button><div class="dd-panel" id="panel-issplatform"><div class="dd-search-box"><input type="text" placeholder="Search..." oninput="searchOpt('issplatform',this.value)"></div><div class="dd-list" id="list-issplatform"></div><div class="dd-foot"><span id="cnt-issplatform"></span><button class="clear-link" onclick="clearDD('issplatform')">Clear</button></div></div></div>
+        <div class="dd" id="dd-isstatus"><button class="dd-trigger" onclick="toggleDD('isstatus')"><span>Order Status</span><span style="display:flex;align-items:center;gap:4px"><span id="bdg-isstatus" class="dd-badge" style="display:none">0</span><span class="dd-arrow" id="arr-isstatus">▾</span></span></button><div class="dd-panel" id="panel-isstatus"><div class="dd-search-box"><input type="text" placeholder="Search..." oninput="searchOpt('isstatus',this.value)"></div><div class="dd-list" id="list-isstatus"></div><div class="dd-foot"><span id="cnt-isstatus"></span><button class="clear-link" onclick="clearDD('isstatus')">Clear</button></div></div></div>
+        <div class="dd" id="dd-issordertype"><button class="dd-trigger" onclick="toggleDD('issordertype')"><span>Order Type</span><span style="display:flex;align-items:center;gap:4px"><span id="bdg-issordertype" class="dd-badge" style="display:none">0</span><span class="dd-arrow" id="arr-issordertype">▾</span></span></button><div class="dd-panel" id="panel-issordertype"><div class="dd-search-box"><input type="text" placeholder="Search..." oninput="searchOpt('issordertype',this.value)"></div><div class="dd-list" id="list-issordertype"></div><div class="dd-foot"><span id="cnt-issordertype"></span><button class="clear-link" onclick="clearDD('issordertype')">Clear</button></div></div></div>
+        <div class="filter-divider"></div>
+        <div style="position:relative;display:flex;align-items:center;gap:0;">
+          <svg style="position:absolute;left:9px;opacity:.4;pointer-events:none;z-index:1" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input type="text" id="iss-mkp-search" placeholder="Search MKP Order ID..." autocomplete="off"
+            oninput="runIssMkpSearch()" onkeyup="runIssMkpSearch()"
+            style="font-family:var(--font);font-size:12px;padding:6px 10px 6px 28px;border:1px solid var(--border2);border-radius:var(--radius) 0 0 var(--radius);background:var(--bg);color:var(--text);width:210px;outline:none;">
+          <button onclick="runIssMkpSearch()" style="font-family:var(--font);font-size:12px;font-weight:500;padding:6px 10px;border:1px solid var(--accent);border-left:none;border-radius:0 var(--radius) var(--radius) 0;background:var(--accent);color:#fff;cursor:pointer;">Search</button>
+          <button id="iss-mkp-clear" onclick="document.getElementById('iss-mkp-search').value='';runIssMkpSearch();" style="display:none;margin-left:4px;background:none;border:none;cursor:pointer;color:var(--text3);font-size:14px;padding:0 4px;">✕</button>
+        </div>
+        <div class="date-range">
+          <label>Shipped</label>
+          <input class="date-input" type="date" id="iss-df" onchange="renderIss()">
+          <label>–</label>
+          <input class="date-input" type="date" id="iss-dt" onchange="renderIss()">
+          <button class="icon-btn" onclick="clearIssDates()" title="Clear">✕</button>
+        </div>
+        <button class="btn" style="margin-left:auto" onclick="clearIssFilters()">Reset</button>
+      </div>
+    </div>
+    <div class="tag-row" id="iss-tag-row"></div>
+
+    <div class="table-card">
+      <div class="table-header">
+        <span class="table-title">Problematic Orders</span>
+        <span class="row-count" id="iss-row-count">—</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th onclick="sortIss('idOrder')">ID Order <span id="isrt-idOrder"></span></th>
+            <th onclick="sortIss('orderType')">Order Type <span id="isrt-orderType"></span></th>
+            <th onclick="sortIss('mkpOrderId')">Marketplace Order ID <span id="isrt-mkpOrderId"></span></th>
+            <th onclick="sortIss('orderTypeDetail')">Type Detail <span id="isrt-orderTypeDetail"></span></th>
+            <th onclick="sortIss('orderStatus')">Order Status <span id="isrt-orderStatus"></span></th>
+            <th onclick="sortIss('orderDate')">Order Date <span id="isrt-orderDate"></span></th>
+            <th onclick="sortIss('carrier')">Carrier <span id="isrt-carrier"></span></th>
+            <th onclick="sortIss('shippedDate')">Shipped Date <span id="isrt-shippedDate"></span></th>
+            <th onclick="sortIss('carrierTracking')">Tracking No. <span id="isrt-carrierTracking"></span></th>
+            <th onclick="sortIss('shopName')">Shop Name <span id="isrt-shopName"></span></th>
+            <th class="no-sort hl">Issues</th>
+          </tr></thead>
+          <tbody id="iss-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MERGE TRACKING PAGE -->
+<div class="section page" id="page-merge">
+  <div style="margin-bottom:16px">
+    <div style="font-size:15px;font-weight:600;color:var(--text);margin-bottom:4px">Merge Seller Center Tracking</div>
+    <div style="font-size:13px;color:var(--text3)">Upload CSV from Shopee / TikTok Seller Center → app matches MKP Order ID → updates tracking numbers automatically</div>
+  </div>
+
+  <!-- Upload cards -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+
+    <!-- Shopee -->
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+        <div style="width:10px;height:10px;border-radius:50%;background:#e44d26;flex-shrink:0"></div>
+        <span style="font-size:13px;font-weight:600">Shopee Seller Center</span>
+        <a href="https://seller.shopee.co.th/portal/sale/order" target="_blank" style="font-size:11px;color:var(--accent);text-decoration:none;margin-left:4px">↗ Open</a>
+        <span id="shopee-status" style="font-size:11px;margin-left:auto"></span>
+        <button id="shopee-reset-btn" onclick="resetSeller('shopee')" style="display:none;font-size:11px;padding:2px 8px;border-radius:var(--radius);border:1px solid var(--border2);background:transparent;color:var(--text3);cursor:pointer;font-family:var(--font)">✕ Remove all</button>
+      </div>
+
+      <!-- File list -->
+      <div id="shopee-filelist" style="display:none;margin-bottom:8px;display:none"></div>
+
+      <!-- Drop zone — always visible, accumulates files -->
+      <label style="display:block;border:1px dashed var(--border2);border-radius:var(--radius);padding:16px;text-align:center;cursor:pointer;background:var(--bg);transition:all .15s" id="shopee-dz" for="shopee-fi"
+        ondragover="event.preventDefault();this.style.borderColor='var(--accent)';this.style.background='var(--accent-dim)'"
+        ondragleave="this.style.borderColor='';this.style.background=''"
+        ondrop="event.preventDefault();this.style.borderColor='';this.style.background='';[...event.dataTransfer.files].forEach(f=>loadSellerFile(f,'shopee'))">
+        <div style="font-size:12px;color:var(--text2)">Click to add file or drag here</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:2px">Supports multiple files — drag one at a time or select multiple</div>
+      </label>
+      <input type="file" id="shopee-fi" accept=".csv,.xlsx,.xls" multiple style="position:absolute;opacity:0;width:1px;height:1px" onchange="[...this.files].forEach(f=>loadSellerFile(f,'shopee'))">
+
+      <!-- Column mapping Shopee -->
+      <div id="shopee-mapping" style="display:none;margin-top:12px">
+        <div style="font-size:11px;font-weight:600;color:var(--text2);margin-bottom:6px">Map columns</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div>
+            <div style="font-size:10px;color:var(--text3);margin-bottom:3px">Order ID column</div>
+            <select id="shopee-col-id" style="width:100%;font-family:var(--font);font-size:12px;padding:5px 8px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)" onchange="previewMerge('shopee')"></select>
+          </div>
+          <div>
+            <div style="font-size:10px;color:var(--text3);margin-bottom:3px">Tracking No. column</div>
+            <select id="shopee-col-trk" style="width:100%;font-family:var(--font);font-size:12px;padding:5px 8px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)" onchange="previewMerge('shopee')"></select>
+          </div>
+        </div>
+        <div id="shopee-preview" style="font-size:11px;color:var(--text3);margin-top:6px"></div>
+        <button onclick="applyMerge('shopee')" style="margin-top:8px;width:100%;font-family:var(--font);font-size:12px;font-weight:500;padding:7px;border-radius:var(--radius);background:var(--green-bg);color:var(--green);border:1px solid var(--green);cursor:pointer">Apply Shopee Merge</button>
+      </div>
+    </div>
+
+    <!-- TikTok -->
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+        <div style="width:10px;height:10px;border-radius:50%;background:#1a1a1a;flex-shrink:0"></div>
+        <span style="font-size:13px;font-weight:600">TikTok Seller Center</span>
+        <a href="https://seller-th.tiktok.com/order?selected_sort=6&tab=all" target="_blank" style="font-size:11px;color:var(--accent);text-decoration:none;margin-left:4px" title="Open TikTok Seller Center">↗ Open</a>
+        <span id="tiktok-status" style="font-size:11px;color:var(--text3);margin-left:auto"></span>
+        <button id="tiktok-reset-btn" onclick="resetSeller('tiktok')" style="display:none;font-size:11px;padding:2px 8px;border-radius:var(--radius);border:1px solid var(--border2);background:transparent;color:var(--text3);cursor:pointer;font-family:var(--font)">✕ Remove</button>
+      </div>
+      <label style="display:block;border:1px dashed var(--border2);border-radius:var(--radius);padding:16px;text-align:center;cursor:pointer;background:var(--bg);transition:all .15s" id="tiktok-dz" for="tiktok-fi"
+        ondragover="event.preventDefault();this.style.borderColor='var(--accent)';this.style.background='var(--accent-dim)'"
+        ondragleave="this.style.borderColor='';this.style.background=''"
+        ondrop="event.preventDefault();this.style.borderColor='';this.style.background='';loadSellerCSV(event.dataTransfer.files[0],'tiktok')">
+        <div style="font-size:12px;color:var(--text2)" id="tiktok-label">Click or drag TikTok CSV here</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:2px">CSV export from TikTok Seller Center</div>
+      </label>
+      <input type="file" id="tiktok-fi" accept=".csv,.xlsx,.xls" style="position:absolute;opacity:0;width:1px;height:1px" onchange="loadSellerCSV(this.files[0],'tiktok')">
+
+      <!-- Column mapping TikTok -->
+      <div id="tiktok-mapping" style="display:none;margin-top:12px">
+        <div style="font-size:11px;font-weight:600;color:var(--text2);margin-bottom:6px">Map columns</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div>
+            <div style="font-size:10px;color:var(--text3);margin-bottom:3px">Order ID column</div>
+            <select id="tiktok-col-id" style="width:100%;font-family:var(--font);font-size:12px;padding:5px 8px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)" onchange="previewMerge('tiktok')"></select>
+          </div>
+          <div>
+            <div style="font-size:10px;color:var(--text3);margin-bottom:3px">Tracking No. column</div>
+            <select id="tiktok-col-trk" style="width:100%;font-family:var(--font);font-size:12px;padding:5px 8px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)" onchange="previewMerge('tiktok')"></select>
+          </div>
+        </div>
+        <div id="tiktok-preview" style="font-size:11px;color:var(--text3);margin-top:6px"></div>
+        <button onclick="applyMerge('tiktok')" style="margin-top:8px;width:100%;font-family:var(--font);font-size:12px;font-weight:500;padding:7px;border-radius:var(--radius);background:var(--green-bg);color:var(--green);border:1px solid var(--green);cursor:pointer">Apply TikTok Merge</button>
+        <label for="tiktok-fi" style="display:block;margin-top:6px;text-align:center;font-size:11px;color:var(--accent);cursor:pointer;text-decoration:underline">↑ Change file</label>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Merge log -->
+  <div class="table-card" id="merge-log-card" style="display:none">
+    <div class="table-header">
+      <span class="table-title">Merge Log</span>
+      <span class="row-count" id="merge-log-count"></span>
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr>
+          <th>MKP Order ID</th>
+          <th>Platform</th>
+          <th>Old Tracking</th>
+          <th>New Tracking (from Seller Center)</th>
+          <th>Status</th>
+        </tr></thead>
+        <tbody id="merge-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="merge-empty" class="empty-state">
+    <div class="empty-icon">⇄</div>
+    <p>Upload Superset data on the Orders tab first, then upload Seller Center CSVs here to merge</p>
+  </div>
+</div>
+
+<script>
+const TODAY = new Date(); TODAY.setHours(0,0,0,0);
+
+// Strip trailing .0 decimal and convert scientific notation to full integer string
+function cleanNum(v) {
+  if (!v && v !== 0) return '';
+  const s = String(v).trim();
+  // Handle scientific notation e.g. "5.83544e+17"
+  if (/e\+/i.test(s)) {
+    try {
+      const n = BigInt(Math.round(parseFloat(s)));
+      return n.toString();
+    } catch { return s; }
+  }
+  return s.replace(/\.0+$/, '');
+}
+let DATA = [];
+let SEL = { platform:new Set(), ostatus:new Set(), carrier:new Set(), daystatus:new Set(), isstype:new Set(), issplatform:new Set(), isstatus:new Set(), issordertype:new Set() };
+let QF = 'all', ISSQF = 'all';
+let SORT = {col:'days',dir:1}, ISSSORT = {col:'idOrder',dir:1};
+
+const DS_OPTS = [{v:'normal',l:'Normal',c:'#4a7c59'},{v:'watch',l:'Watch',c:'#d4a017'},{v:'return',l:'Return WH',c:'#8b2020'},{v:'noship',l:'No Ship Date',c:'#9b9890'}];
+const ISS_OPTS = [{v:'noship',l:'Missing Shipped Date'},{v:'notracking',l:'Missing Tracking No.'},{v:'nomkp',l:'Missing MKP ID / Shop'}];
+const ISS_LBL = {noship:'Missing Shipped Date',notracking:'Missing Tracking No.',nomkp:'Missing MKP ID / Shop'};
+const DS_LBL = {normal:'Normal',watch:'Watch',return:'Return WH',noship:'No Ship Date'};
+
+function switchTab(t, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-'+t).classList.add('active');
+  btn.classList.add('active');
+}
+
+function fv(row, ...keys) {
+  const rk = Object.keys(row);
+  // Exact match first (avoids wrong column being picked)
+  for (const k of keys) {
+    const n = k.toLowerCase().replace(/[\s_\-]/g,'');
+    const f = rk.find(r => r.toLowerCase().replace(/[\s_\-]/g,'') === n);
+    if (f !== undefined && row[f] !== '') return row[f];
+  }
+  // Fallback: includes match
+  for (const k of keys) {
+    const n = k.toLowerCase().replace(/[\s_\-]/g,'');
+    const f = rk.find(r => r.toLowerCase().replace(/[\s_\-]/g,'').includes(n));
+    if (f !== undefined && row[f] !== '') return row[f];
+  }
+  return '';
+}
+
+function pd(v) {
+  if (!v || v === '') return '';
+  if (v instanceof Date) {
+    // Avoid timezone shift: use UTC date parts
+    return `${v.getUTCFullYear()}-${String(v.getUTCMonth()+1).padStart(2,'0')}-${String(v.getUTCDate()).padStart(2,'0')}`;
+  }
+  if (typeof v === 'number') {
+    const p = XLSX.SSF.parse_date_code(v);
+    return p ? `${p.y}-${String(p.m).padStart(2,'0')}-${String(p.d).padStart(2,'0')}` : '';
+  }
+  const s = String(v).trim();
+  // YYYY-MM-DD or YYYY-MM-DD HH:mm:ss — extract date portion directly, no Date constructor
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  // M/D/YYYY or MM/DD/YYYY HH:mm:ss
+  const us = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (us) return `${us[3]}-${us[1].padStart(2,'0')}-${us[2].padStart(2,'0')}`;
+  // Excel serial number string (40000–60000)
+  const serial = parseInt(s, 10);
+  if (!isNaN(serial) && serial > 40000 && serial < 60000 && /^\d+(\.\d+)?$/.test(s)) {
+    const p = XLSX.SSF.parse_date_code(serial);
+    return p ? `${p.y}-${String(p.m).padStart(2,'0')}-${String(p.d).padStart(2,'0')}` : '';
+  }
+  return '';
+}
+
+function daysSince(v) {
+  if (!v || v === '') return null;
+  let d;
+  if (v instanceof Date) d = new Date(v);
+  else if (typeof v === 'number') { const p = XLSX.SSF.parse_date_code(v); d = p ? new Date(p.y,p.m-1,p.d) : null; }
+  else d = new Date(String(v).replace(/\//g,'-'));
+  if (!d || isNaN(d)) return null;
+  d.setHours(0,0,0,0);
+  return Math.floor((TODAY - d) / 86400000);
+}
+
+function computeDS(days, os) {
+  if (os && os.toLowerCase().includes('awaiting failed')) return 'return';
+  if (days === null) return 'noship';
+  const t1 = +document.getElementById('t1').value || 2;
+  const t3 = +document.getElementById('t3').value || 4;
+  if (days <= t1) return 'normal';
+  if (days <= t3) return 'watch';
+  return 'return';
+}
+
+function getIssues(r) {
+  const i = [];
+  if (!r.shippedDate) i.push('noship');
+  // Check current tracking value (reflects merged data)
+  if (!r.carrierTracking || r.carrierTracking === '—' || r.carrierTracking === '') i.push('notracking');
+  // Pomelo = direct shop, no MKP Order ID by design
+  const isPomelo = (r.shopName||'').trim().toLowerCase() === 'pomelo';
+  if (!isPomelo && !r.mkpOrderId) i.push('nomkp');
+  return i;
+}
+
+function processFile(f) {
+  if (!f) return;
+  const isCsv = f.name.toLowerCase().endsWith('.csv');
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      let wb;
+      if (isCsv) {
+        const text = new TextDecoder('utf-8').decode(new Uint8Array(e.target.result));
+        // Parse CSV manually — never convert to JS number, all values stay as exact strings
+        // This preserves 18-digit TikTok Order IDs without precision loss
+        const parseCSV = (str) => {
+          const rows = [];
+          const lines = str.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n');
+          const parseLine = line => {
+            const cells = []; let cur = ''; let inQ = false;
+            for (let i = 0; i < line.length; i++) {
+              const ch = line[i];
+              if (ch === '"') { if (inQ && line[i+1] === '"') { cur += '"'; i++; } else inQ = !inQ; }
+              else if (ch === ',' && !inQ) { cells.push(cur); cur = ''; }
+              else cur += ch;
+            }
+            cells.push(cur);
+            return cells;
+          };
+          const headers = parseLine(lines[0].replace(/^\uFEFF/,'')).map(h => h.trim());
+          for (let i = 1; i < lines.length; i++) {
+            if (!lines[i].trim()) continue;
+            const vals = parseLine(lines[i]);
+            const row = {};
+            headers.forEach((h,j) => { row[h] = vals[j] !== undefined ? vals[j].trim() : ''; });
+            rows.push(row);
+          }
+          return rows;
+        };
+        const raw = parseCSV(text);
+        DATA = raw.map(r => ({
+          idOrder:          cleanNum(fv(r,'id_order','idorder','id order','ID')),
+          orderType:        fv(r,'order_type','ordertype','order type'),
+          mkpOrderId:       cleanNum(fv(r,'marketplace_order_id','marketplaceorderid','marketplace-order','mkpid','mkp')),
+          orderTypeDetail:  fv(r,'order_type_detail_name','ordertypedetailname','order type detail','typedetail','orderdetail'),
+          orderStatus:      fv(r,'order_status','orderstatus','order status'),
+          orderDate:        pd(fv(r,'order_date','orderdate','order date','ordered')),
+          carrier:          fv(r,'order_carrier','ordercarrier','carrier'),
+          shippedDate:      pd(fv(r,'shipped_date','shippeddate','shipped date')),
+          carrierTracking:  fv(r,'carrier_tracking_number','carriertrackingnumber','carriertracking','tracking'),
+          shopName:         fv(r,'shop_name','shopname','shop','platform','marketplace','channel'),
+        })).map(r => ({...r, days: daysSince(r.shippedDate), _originalTracking: r.carrierTracking, _mergedBy: null }));
+      } else {
+        // XLSX file — use XLSX library with cellText to get formatted strings
+        const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array', cellText:true, codepage:65001});
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        // Use raw:false so dates format correctly; IDs in xlsx should be text cells
+        const raw = XLSX.utils.sheet_to_json(ws, {defval:'', raw:false});
+        DATA = raw.map(r => ({
+          idOrder:          cleanNum(fv(r,'id_order','idorder','id order','ID')),
+          orderType:        fv(r,'order_type','ordertype','order type'),
+          mkpOrderId:       cleanNum(fv(r,'marketplace_order_id','marketplaceorderid','marketplace-order','mkpid','mkp')),
+          orderTypeDetail:  fv(r,'order_type_detail_name','ordertypedetailname','order type detail','typedetail','orderdetail'),
+          orderStatus:      fv(r,'order_status','orderstatus','order status'),
+          orderDate:        pd(fv(r,'order_date','orderdate','order date','ordered')),
+          carrier:          fv(r,'order_carrier','ordercarrier','carrier'),
+          shippedDate:      pd(fv(r,'shipped_date','shippeddate','shipped date')),
+          carrierTracking:  fv(r,'carrier_tracking_number','carriertrackingnumber','carriertracking','tracking'),
+          shopName:         fv(r,'shop_name','shopname','shop','platform','marketplace','channel'),
+        })).map(r => ({...r, days: daysSince(r.shippedDate), _originalTracking: r.carrierTracking, _mergedBy: null }));
+      }
+      SEL = {platform:new Set(), ostatus:new Set(), carrier:new Set(), daystatus:new Set(), isstype:new Set(), issplatform:new Set(), isstatus:new Set(), issordertype:new Set()};
+      QF = 'all'; ISSQF = 'all';
+      const dz = document.getElementById('dz');
+      dz.classList.add('done');
+      document.getElementById('ul-title').textContent = '✓ ' + f.name;
+      document.getElementById('ul-sub').textContent = DATA.length + ' rows loaded successfully';
+      recompute();
+    } catch(err) {
+      document.getElementById('ul-sub').textContent = 'Error reading file: ' + err.message;
+    }
+  };
+  reader.readAsArrayBuffer(f);
+}
+
+function recompute() {
+  if (!DATA.length) return;
+  DATA = DATA.map(r => ({...r, days: daysSince(r.shippedDate), ds: computeDS(daysSince(r.shippedDate), r.orderStatus), issues: getIssues(r)}));
+  document.getElementById('thr-bar').style.display = '';
+  document.getElementById('sum-grid').style.display = '';
+  document.getElementById('results-section').style.display = '';
+  document.getElementById('s-all').textContent = DATA.length;
+  document.getElementById('s-normal').textContent = DATA.filter(r => r.ds==='normal').length;
+  document.getElementById('s-watch').textContent = DATA.filter(r => r.ds==='watch').length;
+  document.getElementById('s-return').textContent = DATA.filter(r => r.ds==='return').length;
+  buildDD('platform', [...new Set(DATA.map(r => r.shopName||'').filter(v=>v))].sort());
+  buildDD('ostatus', [...new Set(DATA.map(r => r.orderStatus||'').filter(v=>v))].sort());
+  buildDD('carrier', [...new Set(DATA.map(r => r.carrier||'').filter(v=>v))].sort());
+  buildDSDD(); buildIssDD(); buildIssPlatformDD(); buildIssStatusDD(); buildIssOrderTypeDD();
+  const ip = DATA.filter(r => r.issues.length > 0);
+  document.getElementById('is-all').textContent = ip.length;
+  document.getElementById('is-noship').textContent = ip.filter(r=>r.issues.includes('noship')).length;
+  document.getElementById('is-notracking').textContent = ip.filter(r=>r.issues.includes('notracking')).length;
+  document.getElementById('is-nomkp').textContent = ip.filter(r=>r.issues.includes('nomkp')).length;
+  const badge = document.getElementById('iss-badge');
+  badge.textContent = ip.length; badge.style.display = ip.length > 0 ? '' : 'none';
+  document.getElementById('iss-content').style.display = '';
+  document.getElementById('iss-empty').style.display = 'none';
+  render(); renderIss();
+}
+
+function buildDD(dim, vals) {
+  const list = document.getElementById('list-'+dim);
+  list.innerHTML = `<label class="dd-opt all-opt"><input type="checkbox" ${SEL[dim].size===0?'checked':''} onchange="toggleAll('${dim}',this)"> All</label>`
+    + vals.map(v => `<label class="dd-opt"><input type="checkbox" value="${esc(v)}" ${SEL[dim].has(v)?'checked':''} onchange="toggleVal('${dim}','${esc(v)}',this)"> ${v||'(empty)'}</label>`).join('');
+  refreshTrigger(dim);
+}
+
+function buildDSDD() {
+  const list = document.getElementById('list-daystatus');
+  list.innerHTML = `<label class="dd-opt all-opt"><input type="checkbox" ${SEL.daystatus.size===0?'checked':''} onchange="toggleAll('daystatus',this)"> All</label>`
+    + DS_OPTS.map(o => `<label class="dd-opt"><input type="checkbox" value="${o.v}" ${SEL.daystatus.has(o.v)?'checked':''} onchange="toggleVal('daystatus','${o.v}',this)"> <span class="opt-dot" style="background:${o.c}"></span> ${o.l}</label>`).join('');
+  refreshTrigger('daystatus');
+}
+
+function buildIssDD() {
+  const list = document.getElementById('list-isstype');
+  list.innerHTML = `<label class="dd-opt all-opt"><input type="checkbox" ${SEL.isstype.size===0?'checked':''} onchange="toggleAll('isstype',this)"> All</label>`
+    + ISS_OPTS.map(o => `<label class="dd-opt"><input type="checkbox" value="${o.v}" ${SEL.isstype.has(o.v)?'checked':''} onchange="toggleVal('isstype','${o.v}',this)"> ${o.l}</label>`).join('');
+  refreshTrigger('isstype');
+}
+
+function buildIssPlatformDD() {
+  const issOrders = DATA.filter(r => r.issues.length > 0);
+  const vals = [...new Set(issOrders.map(r => r.shopName||'').filter(v=>v))].sort();
+  const list = document.getElementById('list-issplatform');
+  if (!list) return;
+  list.innerHTML = `<label class="dd-opt all-opt"><input type="checkbox" ${SEL.issplatform.size===0?'checked':''} onchange="toggleAll('issplatform',this)"> All</label>`
+    + vals.map(v => `<label class="dd-opt"><input type="checkbox" value="${esc(v)}" ${SEL.issplatform.has(v)?'checked':''} onchange="toggleVal('issplatform','${esc(v)}',this)"> ${v}</label>`).join('');
+  refreshTrigger('issplatform');
+}
+
+function buildIssStatusDD() {
+  const issOrders = DATA.filter(r => r.issues.length > 0);
+  const vals = [...new Set(issOrders.map(r => r.orderStatus||'').filter(v=>v))].sort();
+  const list = document.getElementById('list-isstatus');
+  if (!list) return;
+  list.innerHTML = `<label class="dd-opt all-opt"><input type="checkbox" ${SEL.isstatus.size===0?'checked':''} onchange="toggleAll('isstatus',this)"> All</label>`
+    + vals.map(v => `<label class="dd-opt"><input type="checkbox" value="${esc(v)}" ${SEL.isstatus.has(v)?'checked':''} onchange="toggleVal('isstatus','${esc(v)}',this)"> ${v}</label>`).join('');
+  refreshTrigger('isstatus');
+}
+
+function buildIssOrderTypeDD() {
+  const issOrders = DATA.filter(r => r.issues.length > 0);
+  const vals = [...new Set(issOrders.map(r => r.orderType||'').filter(v=>v))].sort();
+  const list = document.getElementById('list-issordertype');
+  if (!list) return;
+  list.innerHTML = `<label class="dd-opt all-opt"><input type="checkbox" ${SEL.issordertype.size===0?'checked':''} onchange="toggleAll('issordertype',this)"> All</label>`
+    + vals.map(v => `<label class="dd-opt"><input type="checkbox" value="${esc(v)}" ${SEL.issordertype.has(v)?'checked':''} onchange="toggleVal('issordertype','${esc(v)}',this)"> ${v}</label>`).join('');
+  refreshTrigger('issordertype');
+}
+
+function esc(s) { return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;'); }
+
+function toggleAll(dim, cb) {
+  SEL[dim].clear();
+  document.querySelectorAll('#list-'+dim+' input[type=checkbox]').forEach(i => i.checked = cb.checked);
+  const isIss = ['isstype','issplatform','isstatus','issordertype'].includes(dim);
+  refreshTrigger(dim); isIss ? renderIss() : render();
+}
+
+function toggleVal(dim, val, cb) {
+  if (cb.checked) SEL[dim].add(val); else SEL[dim].delete(val);
+  const a = document.querySelector('#list-'+dim+' .all-opt input');
+  if (a) a.checked = SEL[dim].size === 0;
+  const isIss = ['isstype','issplatform','isstatus','issordertype'].includes(dim);
+  refreshTrigger(dim); isIss ? renderIss() : render();
+}
+
+function refreshTrigger(dim) {
+  const n = SEL[dim].size;
+  const trig = document.querySelector('#dd-'+dim+' .dd-trigger');
+  if (trig) trig.classList.toggle('has-sel', n>0);
+  const bdg = document.getElementById('bdg-'+dim);
+  if (bdg) { bdg.style.display = n>0?'':'none'; bdg.textContent = n; }
+  const cnt = document.getElementById('cnt-'+dim);
+  if (cnt) cnt.textContent = n>0 ? n+' selected' : '';
+}
+
+function toggleDD(dim) {
+  const panel = document.getElementById('panel-'+dim);
+  const arr = document.getElementById('arr-'+dim);
+  const isOpen = panel.classList.contains('open');
+  closeAllDD();
+  if (!isOpen) { panel.classList.add('open'); arr.classList.add('open'); }
+}
+function closeAllDD() {
+  document.querySelectorAll('.dd-panel').forEach(p => p.classList.remove('open'));
+  document.querySelectorAll('.dd-arrow').forEach(a => a.classList.remove('open'));
+}
+document.addEventListener('click', e => { if (!e.target.closest('.dd')) closeAllDD(); });
+
+function searchOpt(dim, q) {
+  document.querySelectorAll('#list-'+dim+' .dd-opt:not(.all-opt)').forEach(o => {
+    o.style.display = o.textContent.toLowerCase().includes(q.toLowerCase()) ? '' : 'none';
+  });
+}
+
+function clearDD(dim) {
+  SEL[dim].clear();
+  const keyMap = {platform:'shopName', ostatus:'orderStatus', carrier:'carrier'};
+  const isIss = ['isstype','issplatform','isstatus','issordertype'].includes(dim);
+  if (dim==='daystatus') buildDSDD();
+  else if (dim==='isstype') buildIssDD();
+  else if (dim==='issplatform') buildIssPlatformDD();
+  else if (dim==='isstatus') buildIssStatusDD();
+  else if (dim==='issordertype') buildIssOrderTypeDD();
+  else buildDD(dim, [...new Set(DATA.map(r => r[keyMap[dim]]||'').filter(v=>v))].sort());
+  isIss ? renderIss() : render();
+}
+
+// Format YYYY-MM-DD → DD/MM/YY for display
+function fmt(dateStr) {
+  if (!dateStr) return '—';
+  const parts = dateStr.split('-');
+  if (parts.length !== 3) return dateStr;
+  const yy = parts[0].slice(2);
+  return `${parts[2]}/${parts[1]}/${yy}`;
+}
+
+function runMkpSearch() {
+  const q = (document.getElementById('mkp-search').value||'').trim();
+  const btn = document.getElementById('mkp-clear-btn');
+  const inp = document.getElementById('mkp-search');
+  if (btn) btn.style.display = q ? '' : 'none';
+  if (inp) inp.style.borderColor = q ? 'var(--accent)' : '';
+  render();
+}
+
+function clearDates() { document.getElementById('df').value=''; document.getElementById('dt').value=''; render(); }
+
+function setQF(v, card) {
+  QF = v;
+  document.querySelectorAll('#sum-grid .sum-card').forEach(c => c.classList.remove('selected'));
+  card.classList.add('selected');
+  render();
+}
+
+function setIssQF(v, card) {
+  ISSQF = v;
+  document.querySelectorAll('#page-issues .sum-card').forEach(c => c.classList.remove('selected'));
+  card.classList.add('selected');
+  renderIss();
+}
+
+function getFiltered() {
+  const df = document.getElementById('df').value, dt = document.getElementById('dt').value;
+  const mkpQ = (document.getElementById('mkp-search').value || '').toLowerCase().trim();
+  return DATA.filter(r => {
+    if (SEL.platform.size > 0 && !SEL.platform.has(r.shopName)) return false;
+    if (SEL.ostatus.size > 0 && !SEL.ostatus.has(r.orderStatus)) return false;
+    if (SEL.carrier.size > 0 && !SEL.carrier.has(r.carrier)) return false;
+    if (SEL.daystatus.size > 0 && !SEL.daystatus.has(r.ds)) return false;
+    if (df && r.shippedDate && r.shippedDate < df) return false;
+    if (dt && r.shippedDate && r.shippedDate > dt) return false;
+    if (QF !== 'all' && r.ds !== QF) return false;
+    if (mkpQ && !(r.mkpOrderId||'').toLowerCase().includes(mkpQ)) return false;
+    return true;
+  });
+}
+
+function renderTags() {
+  const tags = [];
+  if (SEL.platform.size>0) SEL.platform.forEach(v => tags.push({dim:'platform', val:v, lbl:'Platform: '+v}));
+  if (SEL.ostatus.size>0) SEL.ostatus.forEach(v => tags.push({dim:'ostatus', val:v, lbl:'Status: '+v}));
+  if (SEL.carrier.size>0) SEL.carrier.forEach(v => tags.push({dim:'carrier', val:v, lbl:'Carrier: '+v}));
+  if (SEL.daystatus.size>0) SEL.daystatus.forEach(v => tags.push({dim:'daystatus', val:v, lbl:'Day Status: '+DS_LBL[v]}));
+  const df = document.getElementById('df').value, dt = document.getElementById('dt').value;
+  if (df||dt) tags.push({dim:'date', val:'date', lbl:'Shipped: '+(df||'*')+' → '+(dt||'*')});
+  if (QF !== 'all') tags.push({dim:'qf', val:QF, lbl:'View: '+DS_LBL[QF]});
+  document.getElementById('tag-row').innerHTML =
+    tags.map(t => `<span class="a-tag">${t.lbl}<span class="a-tag-x" onclick="removeTag('${t.dim}','${esc(t.val)}')">×</span></span>`).join('')
+    + (tags.length > 1 ? `<button class="clear-all" onclick="clearAllFilters()">Clear all</button>` : '');
+}
+
+function removeTag(dim, val) {
+  if (dim==='date') { clearDates(); return; }
+  if (dim==='qf') { QF='all'; document.querySelectorAll('#sum-grid .sum-card').forEach(c=>c.classList.remove('selected')); render(); return; }
+  SEL[dim].delete(val); refreshTrigger(dim);
+  const keyMap = {platform:'shopName', ostatus:'orderStatus', carrier:'carrier'};
+  if (dim==='daystatus') buildDSDD();
+  else buildDD(dim, [...new Set(DATA.map(r => r[keyMap[dim]]||'').filter(v=>v))].sort());
+  render();
+}
+
+function clearAllFilters() {
+  SEL.platform.clear(); SEL.ostatus.clear(); SEL.carrier.clear(); SEL.daystatus.clear();
+  QF = 'all';
+  document.getElementById('mkp-search').value = '';
+  document.getElementById('mkp-clear-btn').style.display = 'none';
+  document.querySelectorAll('#sum-grid .sum-card').forEach(c => c.classList.remove('selected'));
+  clearDates();
+  buildDD('platform', [...new Set(DATA.map(r=>r.shopName||'').filter(v=>v))].sort());
+  buildDD('ostatus', [...new Set(DATA.map(r=>r.orderStatus||'').filter(v=>v))].sort());
+  buildDD('carrier', [...new Set(DATA.map(r=>r.carrier||'').filter(v=>v))].sort());
+  buildDSDD(); render();
+}
+
+function srt(data, s) {
+  return data.slice().sort((a,b) => {
+    let va = a[s.col] ?? '', vb = b[s.col] ?? '';
+    if (va === null) va = 9999; if (vb === null) vb = 9999;
+    return (typeof va==='number' && typeof vb==='number') ? (va-vb)*s.dir : String(va).localeCompare(String(vb))*s.dir;
+  });
+}
+
+function sortBy(col) {
+  if (SORT.col===col) SORT.dir*=-1; else {SORT.col=col; SORT.dir=1;}
+  document.querySelectorAll('[id^="srt-"]').forEach(e=>e.textContent='');
+  const el = document.getElementById('srt-'+col); if (el) el.textContent = SORT.dir===1?' ↑':' ↓';
+  render();
+}
+
+function sortIss(col) {
+  if (ISSSORT.col===col) ISSSORT.dir*=-1; else {ISSSORT.col=col; ISSSORT.dir=1;}
+  document.querySelectorAll('[id^="isrt-"]').forEach(e=>e.textContent='');
+  const el = document.getElementById('isrt-'+col); if (el) el.textContent = ISSSORT.dir===1?' ↑':' ↓';
+  renderIss();
+}
+
+function dsPill(ds) {
+  const m = {normal:'b-normal',watch:'b-watch',return:'b-return',noship:'b-noship'};
+  return `<span class="badge ${m[ds]}">${DS_LBL[ds]}</span>`;
+}
+
+function osBadge(s) {
+  if (!s) return '—';
+  if (s.toLowerCase().includes('awaiting failed')) return `<span class="badge b-return">${s}</span>`;
+  if (s.toLowerCase().includes('ship')) return `<span class="badge b-shipped">${s}</span>`;
+  return `<span class="badge b-other">${s}</span>`;
+}
+
+const BG = {normal:'transparent',watch:'transparent',return:'#fdecea',noship:'transparent'};
+
+function render() {
+  renderTags();
+  const data = srt(getFiltered(), SORT);
+  const tb = document.getElementById('tbody');
+  document.getElementById('row-count').textContent = data.length + ' of ' + DATA.length + ' orders';
+
+  // Update export button counts
+  const s = id => { const el = document.getElementById(id); if (el) el.textContent = ''; };
+  const sv = (id,n) => { const el = document.getElementById(id); if (el) el.textContent = n; };
+  sv('exp-count-all', data.length);
+  sv('exp-count-return', data.filter(r=>r.ds==='return').length);
+  sv('exp-count-watch', data.filter(r=>r.ds==='watch').length);
+  if (!data.length) { tb.innerHTML = '<tr><td colspan="12"><div class="empty-state"><div class="empty-icon">🔍</div><p>No orders match the current filters</p></div></td></tr>'; return; }
+  tb.innerHTML = data.map(r => `<tr>
+    <td class="mono">${r.idOrder||'—'}</td>
+    <td>${r.orderType||'—'}</td>
+    <td class="mono">${r.mkpOrderId||'—'}</td>
+    <td>${r.orderTypeDetail||'—'}</td>
+    <td>${osBadge(r.orderStatus)}</td>
+    <td>${fmt(r.orderDate)}</td>
+    <td>${r.carrier||'—'}</td>
+    <td>${fmt(r.shippedDate)}</td>
+    <td style="text-align:center;background:${BG[r.ds]}">${r.days!==null?`<span class="days-num">${r.days}</span>`:'<span class="days-na">—</span>'}</td>
+    <td>${dsPill(r.ds)}</td>
+    <td class="mono">${r.carrierTracking||'—'}</td>
+    <td>${r.shopName||'—'}</td>
+  </tr>`).join('');
+}
+
+function runIssMkpSearch() {
+  const q = (document.getElementById('iss-mkp-search').value||'').trim();
+  const btn = document.getElementById('iss-mkp-clear');
+  const inp = document.getElementById('iss-mkp-search');
+  if (btn) btn.style.display = q ? '' : 'none';
+  if (inp) inp.style.borderColor = q ? 'var(--accent)' : '';
+  renderIss();
+}
+
+function clearIssDates() {
+  document.getElementById('iss-df').value = '';
+  document.getElementById('iss-dt').value = '';
+  renderIss();
+}
+
+function getIssFiltered() {
+  let d = DATA.filter(r => r.issues.length > 0);
+  if (SEL.isstype.size > 0)      d = d.filter(r => r.issues.some(i => SEL.isstype.has(i)));
+  if (SEL.issplatform.size > 0)  d = d.filter(r => SEL.issplatform.has(r.shopName));
+  if (SEL.isstatus.size > 0)     d = d.filter(r => SEL.isstatus.has(r.orderStatus));
+  if (SEL.issordertype.size > 0) d = d.filter(r => SEL.issordertype.has(r.orderType));
+  if (ISSQF !== 'all') d = d.filter(r => r.issues.includes(ISSQF));
+  const mkpQ = (document.getElementById('iss-mkp-search')?.value||'').toLowerCase().trim();
+  if (mkpQ) d = d.filter(r => (r.mkpOrderId||'').toLowerCase().includes(mkpQ));
+  const df = document.getElementById('iss-df')?.value;
+  const dt = document.getElementById('iss-dt')?.value;
+  if (df) d = d.filter(r => r.shippedDate && r.shippedDate >= df);
+  if (dt) d = d.filter(r => r.shippedDate && r.shippedDate <= dt);
+  return srt(d, ISSSORT);
+}
+
+function renderIssTags() {
+  const tags = [];
+  if (SEL.isstype.size > 0)      SEL.isstype.forEach(v => tags.push({dim:'isstype',val:v,lbl:ISS_LBL[v]||v}));
+  if (SEL.issplatform.size > 0)  SEL.issplatform.forEach(v => tags.push({dim:'issplatform',val:v,lbl:'Platform: '+v}));
+  if (SEL.isstatus.size > 0)     SEL.isstatus.forEach(v => tags.push({dim:'isstatus',val:v,lbl:'Status: '+v}));
+  if (SEL.issordertype.size > 0) SEL.issordertype.forEach(v => tags.push({dim:'issordertype',val:v,lbl:'Type: '+v}));
+  if (ISSQF !== 'all') tags.push({dim:'issqf',val:ISSQF,lbl:'View: '+ISS_LBL[ISSQF]});
+  const mkpQ = (document.getElementById('iss-mkp-search')?.value||'').trim();
+  if (mkpQ) tags.push({dim:'issmkp',val:mkpQ,lbl:'MKP: '+mkpQ});
+  const df = document.getElementById('iss-df')?.value, dt = document.getElementById('iss-dt')?.value;
+  if (df||dt) tags.push({dim:'issdate',val:'date',lbl:'Shipped: '+(df||'*')+' → '+(dt||'*')});
+  document.getElementById('iss-tag-row').innerHTML =
+    tags.map(t => `<span class="a-tag">${t.lbl}<span class="a-tag-x" onclick="removeIssTag('${t.dim}','${esc(t.val)}')">×</span></span>`).join('')
+    + (tags.length > 1 ? `<button class="clear-all" onclick="clearIssFilters()">Clear all</button>` : '');
+}
+
+function removeIssTag(dim, val) {
+  if (dim==='issqf') { ISSQF='all'; document.querySelectorAll('#page-issues .sum-card').forEach(c=>c.classList.remove('selected')); renderIss(); return; }
+  if (dim==='issmkp') { document.getElementById('iss-mkp-search').value=''; document.getElementById('iss-mkp-clear').style.display='none'; renderIss(); return; }
+  if (dim==='issdate') { clearIssDates(); return; }
+  SEL[dim].delete(val); refreshTrigger(dim);
+  if (dim==='isstype') buildIssDD();
+  else if (dim==='issplatform') buildIssPlatformDD();
+  else if (dim==='isstatus') buildIssStatusDD();
+  else if (dim==='issordertype') buildIssOrderTypeDD();
+  renderIss();
+}
+
+function clearIssFilters() {
+  SEL.isstype.clear(); SEL.issplatform.clear(); SEL.isstatus.clear(); SEL.issordertype.clear();
+  ISSQF = 'all';
+  const mkp = document.getElementById('iss-mkp-search'); if (mkp) { mkp.value=''; mkp.style.borderColor=''; }
+  const cb = document.getElementById('iss-mkp-clear'); if (cb) cb.style.display='none';
+  clearIssDates();
+  buildIssDD(); buildIssPlatformDD(); buildIssStatusDD(); buildIssOrderTypeDD();
+  document.querySelectorAll('#page-issues .sum-card').forEach(c=>c.classList.remove('selected'));
+  renderIss();
+}
+
+function renderIss() {
+  renderIssTags();
+  const data = getIssFiltered();
+  const tb = document.getElementById('iss-tbody');
+  document.getElementById('iss-row-count').textContent = data.length + ' problematic orders';
+  if (!data.length) { tb.innerHTML = '<tr><td colspan="11"><div class="empty-state"><div class="empty-icon">✓</div><p>No issues found</p></div></td></tr>'; return; }
+  tb.innerHTML = data.map(r => {
+    const isPomelo = (r.shopName||'').trim().toLowerCase() === 'pomelo';
+    const mkpDisplay = r.mkpOrderId
+      ? `<span>${r.mkpOrderId}</span>`
+      : isPomelo
+        ? '<span style="color:var(--text3)">—</span>'
+        : '<span class="b-miss">MISSING</span>';
+    const mkpBg = !r.mkpOrderId && !isPomelo ? 'background:var(--yellow-bg)' : '';
+    return `<tr>
+    <td class="mono">${r.idOrder||'—'}</td>
+    <td>${r.orderType||'—'}</td>
+    <td style="${mkpBg}" class="mono">${mkpDisplay}</td>
+    <td>${r.orderTypeDetail||'—'}</td>
+    <td>${osBadge(r.orderStatus)}</td>
+    <td>${fmt(r.orderDate)}</td>
+    <td>${r.carrier||'—'}</td>
+    <td style="${!r.shippedDate?'background:var(--yellow-bg)':''}">${r.shippedDate ? fmt(r.shippedDate) : '<span class="b-miss">MISSING</span>'}</td>
+    <td style="${!r.carrierTracking?'background:var(--yellow-bg)':''}" class="mono">${r.carrierTracking||'<span class="b-miss">MISSING</span>'}</td>
+    <td>${r.shopName||'<span class="b-miss">MISSING</span>'}</td>
+    <td><div class="issue-list">${r.issues.map(i=>`<span class="itag">${ISS_LBL[i]}</span>`).join('')}</div></td>
+  </tr>`;
+  }).join('');
+}
+
+function doExport(type) {
+  const filtered = getFiltered(); // respect current filters
+  const d = type==='all' ? filtered
+    : type==='return' ? filtered.filter(r=>r.ds==='return')
+    : filtered.filter(r=>r.ds==='watch');
+  const hdr = ['ID Order','Order Type','Marketplace Order ID','Type Detail','Order Status','Order Date','Carrier','Shipped Date','Days Pending','Day Status','Tracking No.','Shop Name'];
+  const rows = [hdr, ...d.map(r => [r.idOrder,r.orderType,r.mkpOrderId,r.orderTypeDetail,r.orderStatus,r.orderDate,r.carrier,r.shippedDate,r.days??'—',DS_LBL[r.ds]||'',r.carrierTracking,r.shopName])];
+  const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [12,12,20,16,22,12,14,12,12,12,20,16].map(w=>({wch:w}));
+  for (let c=0;c<hdr.length;c++) { const cell=XLSX.utils.encode_cell({r:0,c}); if(ws[cell]) ws[cell].s={fill:{patternType:'solid',fgColor:{rgb:'E07B3A'}},font:{bold:true,color:{rgb:'FFFFFF'}}}; }
+  d.forEach((r,i) => {
+    const bg = r.ds==='return'?'FDECEA':r.ds==='watch'?'FAF0D7':'';
+    if (!bg) return;
+    [8,9].forEach(c => { const cell=XLSX.utils.encode_cell({r:i+1,c}); if(ws[cell]) ws[cell].s={fill:{patternType:'solid',fgColor:{rgb:bg}}}; });
+  });
+  const name = type==='all'?'Tracking_Filtered':type==='return'?'Return_WH_Filtered':'Watch_Filtered';
+  XLSX.utils.book_append_sheet(wb, ws, name.replace('_Filtered',''));
+  XLSX.writeFile(wb, 'PML_'+name+'.xlsx');
+}
+
+// Init issues page
+document.getElementById('iss-empty').style.display = '';
+
+// ── MERGE TRACKING ───────────────────────────────────────────────────────────
+let SELLER = { shopee: null, tiktok: null };
+let SELLER_FILES = { shopee: [], tiktok: [] }; // track individual files per platform
+let MERGE_LOG = [];
+
+function parseCSVText(text) {
+  const rows = [];
+  const lines = text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n');
+  const parseLine = line => {
+    const cells = []; let cur = ''; let inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') { if (inQ && line[i+1] === '"') { cur += '"'; i++; } else inQ = !inQ; }
+      else if (ch === ',' && !inQ) { cells.push(cur); cur = ''; }
+      else cur += ch;
+    }
+    cells.push(cur);
+    return cells;
+  };
+  const headers = parseLine(lines[0].replace(/^\uFEFF/,'')).map(h => h.trim());
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i].trim()) continue;
+    const vals = parseLine(lines[i]);
+    const row = {};
+    headers.forEach((h,j) => { row[h] = vals[j] !== undefined ? vals[j].trim() : ''; });
+    rows.push(row);
+  }
+  return rows;
+}
+
+function readFileRows(f, cb) {
+  const reader = new FileReader();
+  const isCsv = f.name.toLowerCase().endsWith('.csv');
+  reader.onload = e => {
+    try {
+      let rows;
+      if (isCsv) {
+        // Manual CSV parser — all values stay as exact strings, no number conversion
+        const text = new TextDecoder('utf-8').decode(new Uint8Array(e.target.result));
+        rows = parseCSVText(text);
+      } else {
+        const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array', cellText:true});
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const raw = XLSX.utils.sheet_to_json(ws, {defval:'', raw:false});
+        rows = raw.map(r => {
+          const obj = {};
+          Object.keys(r).forEach(k => { obj[k.replace(/^\uFEFF/,'').trim()] = String(r[k]||''); });
+          return obj;
+        });
+      }
+      cb(null, rows);
+    } catch(err) { cb(err); }
+  };
+  reader.readAsArrayBuffer(f);
+}
+
+// Multi-file loader for Shopee
+function loadSellerFile(f, platform) {
+  if (!f) return;
+  readFileRows(f, (err, rows) => {
+    if (err) { alert('Error: ' + f.name + ' — ' + err.message); return; }
+    SELLER_FILES[platform].push({ name: f.name, rows, id: Date.now() + Math.random() });
+    SELLER[platform] = SELLER_FILES[platform].flatMap(fl => fl.rows);
+    renderFileList(platform);
+    updateColumnSelectors(platform);
+    document.getElementById(platform+'-reset-btn').style.display = '';
+    document.getElementById(platform+'-mapping').style.display = '';
+    updateMergeStatus(platform, null);
+    previewMerge(platform);
+    updateMergeEmpty();
+  });
+}
+
+// Single-file loader for TikTok
+function loadSellerCSV(f, platform) {
+  if (!f) return;
+  readFileRows(f, (err, rows) => {
+    if (err) { document.getElementById(platform+'-label').textContent = 'Error: ' + err.message; return; }
+    SELLER_FILES[platform] = [{ name: f.name, rows, id: Date.now() }];
+    SELLER[platform] = rows;
+    document.getElementById(platform+'-label').textContent = '✓ ' + f.name + ' (' + rows.length + ' rows)';
+    document.getElementById(platform+'-dz').style.borderColor = 'var(--green)';
+    document.getElementById(platform+'-dz').style.background = 'var(--green-bg)';
+    updateColumnSelectors(platform);
+    document.getElementById(platform+'-reset-btn').style.display = '';
+    document.getElementById(platform+'-mapping').style.display = '';
+    updateMergeStatus(platform, null);
+    previewMerge(platform);
+    updateMergeEmpty();
+  });
+}
+
+function renderFileList(platform) {
+  const files = SELLER_FILES[platform];
+  const el = document.getElementById(platform + '-filelist');
+  if (!el) return;
+  if (!files.length) { el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  const totalRows = files.reduce((s, f) => s + f.rows.length, 0);
+  el.innerHTML = `<div style="font-size:10px;color:var(--text2);font-weight:600;margin-bottom:5px">${files.length} file${files.length>1?'s':''} · ${totalRows} rows total</div>`
+    + files.map(f => `<div style="display:flex;align-items:center;gap:6px;padding:4px 8px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:4px;font-size:11px">
+      <span style="color:var(--green)">✓</span>
+      <span style="flex:1;color:var(--text2)">${f.name}</span>
+      <span style="color:var(--text3)">${f.rows.length} rows</span>
+      <button onclick="removeSellerFile('shopee',${f.id})" style="border:none;background:none;cursor:pointer;color:var(--text3);font-size:13px;padding:0 2px;font-family:var(--font)">✕</button>
+    </div>`).join('');
+}
+
+function removeSellerFile(platform, id) {
+  SELLER_FILES[platform] = SELLER_FILES[platform].filter(f => f.id !== id);
+  SELLER[platform] = SELLER_FILES[platform].length > 0 ? SELLER_FILES[platform].flatMap(fl => fl.rows) : null;
+  if (!SELLER[platform]) {
+    document.getElementById(platform+'-mapping').style.display = 'none';
+    document.getElementById(platform+'-reset-btn').style.display = 'none';
+    updateMergeStatus(platform, null);
+  } else {
+    updateColumnSelectors(platform);
+    previewMerge(platform);
+  }
+  renderFileList(platform);
+  updateMergeEmpty();
+}
+
+function updateColumnSelectors(platform) {
+  const rows = SELLER[platform];
+  if (!rows || !rows.length) return;
+  const cols = Object.keys(rows[0]);
+  const selId  = document.getElementById(platform+'-col-id');
+  const selTrk = document.getElementById(platform+'-col-trk');
+  const saved = { id: selId.value, trk: selTrk.value };
+  const toOpts = arr => '<option value="">— select —</option>' + arr.map(c => `<option value="${c}">${c}</option>`).join('');
+  selId.innerHTML  = toOpts(cols);
+  selTrk.innerHTML = toOpts(cols);
+  const guess = kws => cols.find(c => kws.some(k => c.toLowerCase().replace(/[\s_\-#]/g,'').includes(k))) || '';
+  selId.value  = saved.id  || guess(['orderid','order_id','ordernumber','mkpid']);
+  selTrk.value = saved.trk || guess(['tracking','trackingnumber','trackingno','waybill','shipment']);
+}
+
+function previewMerge(platform) {
+  const rows = SELLER[platform];
+  if (!rows || !DATA.length) return;
+  const colId  = document.getElementById(platform+'-col-id').value;
+  const colTrk = document.getElementById(platform+'-col-trk').value;
+  if (!colId || !colTrk) return;
+
+  // Build lookup: normalize IDs to string, strip whitespace
+  const lookup = new Map();
+  rows.forEach(r => {
+    const id = cleanNum(String(r[colId]||''));
+    const trk = String(r[colTrk]||'').trim();
+    if (id) lookup.set(id, trk);
+  });
+
+  let matched = 0;
+  DATA.forEach(r => {
+    const id = String(r.mkpOrderId||'').trim().replace(/\.0+$/, '');
+    if (lookup.has(id)) matched++;
+  });
+
+  const el = document.getElementById(platform+'-preview');
+  el.style.color = matched > 0 ? 'var(--green)' : 'var(--red)';
+  el.textContent = matched > 0
+    ? `✓ ${matched} orders will be updated`
+    : `✗ No matches found — check Order ID column selection`;
+  document.getElementById(platform+'-status').textContent = `${rows.length} rows loaded`;
+}
+
+function applyMerge(platform) {
+  const rows = SELLER[platform];
+  if (!rows || !DATA.length) return;
+  const colId  = document.getElementById(platform+'-col-id').value;
+  const colTrk = document.getElementById(platform+'-col-trk').value;
+  if (!colId || !colTrk) { alert('Please select both Order ID and Tracking No. columns'); return; }
+
+  const lookup = new Map();
+  rows.forEach(r => {
+    const id  = cleanNum(String(r[colId]||''));
+    const trk = String(r[colTrk]||'').trim();
+    if (id) lookup.set(id, trk);
+  });
+
+  let count = 0;
+  const newLog = [];
+  DATA.forEach(r => {
+    const id = cleanNum(r.mkpOrderId);
+    if (lookup.has(id)) {
+      const newTrk = lookup.get(id);
+      if (newTrk) {
+        newLog.push({
+          mkpId: r.mkpOrderId,
+          platform: r.shopName || platform,
+          platformKey: platform,
+          oldTrk: r._originalTracking || '—',
+          newTrk,
+        });
+        r.carrierTracking = newTrk;
+        r._mergedBy = platform;
+        count++;
+      }
+    }
+  });
+
+  // Remove old logs for this platform and append new
+  MERGE_LOG = MERGE_LOG.filter(l => l.platformKey !== platform);
+  MERGE_LOG = [...MERGE_LOG, ...newLog];
+
+  // Update badge
+  const badge = document.getElementById('merge-badge');
+  const total = MERGE_LOG.length;
+  badge.textContent = total;
+  badge.style.display = total > 0 ? '' : 'none';
+
+  renderMergeLog();
+  // Re-run issue detection after merge (tracking may have been filled)
+  DATA = DATA.map(r => ({...r, issues: getIssues(r)}));
+  refreshIssueCounts();
+  render();
+  renderIss();
+  updateMergeStatus(platform, count);
+}
+
+function refreshIssueCounts() {
+  const ip = DATA.filter(r => r.issues.length > 0);
+  document.getElementById('is-all').textContent = ip.length;
+  document.getElementById('is-noship').textContent = ip.filter(r=>r.issues.includes('noship')).length;
+  document.getElementById('is-notracking').textContent = ip.filter(r=>r.issues.includes('notracking')).length;
+  document.getElementById('is-nomkp').textContent = ip.filter(r=>r.issues.includes('nomkp')).length;
+  const badge = document.getElementById('iss-badge');
+  badge.textContent = ip.length; badge.style.display = ip.length > 0 ? '' : 'none';
+  buildIssPlatformDD(); buildIssStatusDD(); buildIssOrderTypeDD();
+}
+
+function renderMergeLog() {
+  const card = document.getElementById('merge-log-card');
+  const empty = document.getElementById('merge-empty');
+  if (!MERGE_LOG.length) { card.style.display='none'; return; }
+  card.style.display = '';
+  empty.style.display = 'none';
+  document.getElementById('merge-log-count').textContent = MERGE_LOG.length + ' records updated';
+  document.getElementById('merge-tbody').innerHTML = MERGE_LOG.map(l => `<tr>
+    <td class="mono" style="font-size:11px">${l.mkpId}</td>
+    <td>${l.platform}</td>
+    <td class="mono" style="font-size:11px;color:var(--red)">${l.oldTrk}</td>
+    <td class="mono" style="font-size:11px;color:var(--green)">${l.newTrk}</td>
+    <td><span style="font-size:11px;padding:2px 8px;border-radius:10px;background:var(--green-bg);color:var(--green);font-weight:500">Updated</span></td>
+  </tr>`).join('');
+}
+
+function resetSeller(platform) {
+  if (!confirm(`Remove ${platform === 'shopee' ? 'Shopee' : 'TikTok'} file and revert tracking numbers?`)) return;
+  SELLER[platform] = null;
+  SELLER_FILES[platform] = [];
+
+  // Revert using stored original tracking
+  DATA.forEach(r => {
+    if (r._mergedBy === platform) {
+      r.carrierTracking = r._originalTracking || '';
+      r._mergedBy = null;
+    }
+  });
+  MERGE_LOG = MERGE_LOG.filter(l => l.platformKey !== platform);
+
+  // Reset UI
+  const lbl = platform === 'shopee' ? 'Shopee' : 'TikTok';
+  document.getElementById(platform+'-label').textContent = `Click or drag ${lbl} CSV here`;
+  document.getElementById(platform+'-dz').style.borderColor = '';
+  document.getElementById(platform+'-dz').style.background = '';
+  document.getElementById(platform+'-mapping').style.display = 'none';
+  document.getElementById(platform+'-status').textContent = '';
+  document.getElementById(platform+'-status').style.color = '';
+  document.getElementById(platform+'-reset-btn').style.display = 'none';
+  const listEl = document.getElementById(platform+'-filelist');
+  if (listEl) listEl.style.display = 'none';
+  document.getElementById(platform+'-fi').value = '';
+  updateMergeStatus(platform, null);
+
+  const badge = document.getElementById('merge-badge');
+  badge.textContent = MERGE_LOG.length;
+  badge.style.display = MERGE_LOG.length > 0 ? '' : 'none';
+
+  renderMergeLog();
+  render();
+  updateMergeEmpty();
+}
+
+function updateMergeStatus(platform, count) {
+  const el = document.getElementById(platform+'-status');
+  if (count === null) {
+    // not merged state
+    el.innerHTML = '<span style="font-size:10px;padding:2px 8px;border-radius:10px;background:var(--surface2);color:var(--text3);border:1px solid var(--border)">Not merged</span>';
+  } else if (count > 0) {
+    el.innerHTML = `<span style="font-size:10px;padding:2px 8px;border-radius:10px;background:var(--green-bg);color:var(--green);border:1px solid var(--green);font-weight:600">✓ Merged ${count}</span>`;
+  } else {
+    el.innerHTML = `<span style="font-size:10px;padding:2px 8px;border-radius:10px;background:var(--yellow-bg);color:var(--yellow);border:1px solid #d4a017">⚠ No match</span>`;
+  }
+}
+
+function updateMergeEmpty() {
+  const hasData = DATA.length > 0;
+  const hasAny = SELLER.shopee || SELLER.tiktok;
+  const empty = document.getElementById('merge-empty');
+  if (hasAny || hasData) empty.style.display = 'none';
+  else empty.style.display = '';
+}
+</script>
+</body>
+</html>
